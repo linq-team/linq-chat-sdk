@@ -39,7 +39,7 @@ describe("LinqAdapter.openDM", () => {
 
     expect(create).toHaveBeenCalledWith({
       to: [HANDLE],
-      message: { parts: [{ type: "text", value: "hello" }] },
+      message: { idempotency_key: expect.any(String), parts: [{ type: "text", value: "hello" }] },
     });
     expect(result.threadId).toBe("linq:3caaf1a0-ef9f-46e0-8c22-31e82c8514dc");
     expect(result.id).toBe("outbound-message-id");

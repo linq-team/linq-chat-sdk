@@ -389,12 +389,36 @@ describe("postMessage decorations and idempotency", () => {
     expect(sentMessage(send).idempotency_key).toBe("job-1");
   });
 
-  it("omits the key when the caller supplies none", async () => {
-    const { adapter, send } = adapterWithSend();
+  // The SDK repeats a send when it gets no answer. Without a key, Linq can't tell that apart from a
+  // second message, and the person gets the text twice.
+  it.each([
+    ["a chat send", `linq:${CHAT_ID}`],
+    ["the first post to a new chat", "linq:pending:+12025550147"],
+  ])("repeats %s under the same key when its answer is lost", async (_label, threadId) => {
+    const sent: { message: { idempotency_key?: string } }[] = [];
+    const fetchSpy = vi.spyOn(globalThis, "fetch").mockImplementation(async (_url, init) => {
+      sent.push(JSON.parse(String(init?.body)));
+      if (sent.length % 2 === 1) throw new TypeError("fetch failed");
 
-    await adapter.postMessage(`linq:${CHAT_ID}`, "hello");
+      return Response.json({ chat_id: CHAT_ID, message: { id: "outbound-message-id" } });
+    });
 
-    expect(Object.hasOwn(sentMessage(send), "idempotency_key")).toBe(false);
+    try {
+      const adapter = createLinqAdapter({ apiKey: API_KEY, signingSecret: SIGNING_SECRET });
+      await adapter.postMessage(threadId, "hello");
+      await adapter.postMessage(threadId, "hello");
+    } finally {
+      fetchSpy.mockRestore();
+    }
+
+    const [first, firstRepeat, second, secondRepeat] = sent.map(
+      ({ message }) => message.idempotency_key,
+    );
+    expect(first).toBeTruthy();
+    expect(firstRepeat).toBe(first);
+    expect(secondRepeat).toBe(second);
+    // The same text sent on purpose a second time is a new message.
+    expect(second).not.toBe(first);
   });
 
   it("passes an idempotency key through when the chat is created on first post", async () => {
