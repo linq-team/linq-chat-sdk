@@ -63,8 +63,9 @@ export interface LinqSendOptions {
    */
   readonly textDecorations?: LinqAPIV3.TextDecoration[];
   /**
-   * Dedupes retries of the same logical send. Must be stable across retries
-   * to have any effect — a per-call value dedupes nothing. Max 255 chars.
+   * Dedupes your own retries of the same logical send, so it must be the same
+   * on each of them. Without it the adapter makes one per call, which covers
+   * only the SDK's retries within that call. Max 255 chars.
    */
   readonly idempotencyKey?: string;
 }
@@ -322,7 +323,9 @@ class LinqAdapter implements Adapter<LinqThreadId, LinqRawMessage> {
     }
 
     const client = await this.getApiClient();
-    const idempotency = options.idempotencyKey ? { idempotency_key: options.idempotencyKey } : {};
+    // The SDK repeats a send when it gets no answer, even if Linq already took
+    // it. The key is what stops the repeat from arriving as a second text.
+    const idempotency_key = options.idempotencyKey || crypto.randomUUID();
 
     // A pending thread has no chat yet. `messages.create` lets Linq pick the
     // sending line and reuses an existing chat with the same recipients, so a
@@ -330,7 +333,7 @@ class LinqAdapter implements Adapter<LinqThreadId, LinqRawMessage> {
     if (pendingHandle) {
       const created = await client.messages.create({
         to: [pendingHandle],
-        message: { parts, ...idempotency },
+        message: { parts, idempotency_key },
       });
 
       return {
@@ -341,7 +344,7 @@ class LinqAdapter implements Adapter<LinqThreadId, LinqRawMessage> {
     }
 
     const response = await client.chats.messages.send(chatId, {
-      message: { parts, ...idempotency },
+      message: { parts, idempotency_key },
     });
 
     return {

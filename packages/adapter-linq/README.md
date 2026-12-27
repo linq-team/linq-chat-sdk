@@ -83,7 +83,7 @@ createLinqAdapter({
 | Inbound text messages                              | ✅                                                                                                                         |
 | Outbound text messages                             | ✅                                                                                                                         |
 | Inline text decorations                            | ✅ markdown styling sent as `text_decorations` (iMessage only)                                                             |
-| Idempotent sends                                   | ✅ `idempotencyKey` send option                                                                                            |
+| Idempotent sends                                   | ✅ automatic for the SDK's own retries; `idempotencyKey` send option for yours                                             |
 | Group chats                                        | ✅ reply to existing groups received via webhook                                                                           |
 | Inbound media (images, audio, files)               | ✅ parsed as attachments with downloadable data                                                                            |
 | Outbound media / file sending                      | ✅ `attachments` and `files` on a message become media parts                                                               |
@@ -204,8 +204,10 @@ Caller decorations are appended to the ones derived from the markdown. Styles
 may overlap each other freely, but an animation may not overlap any other
 decoration — the adapter throws rather than letting the API reject the send.
 
-Make the idempotency key stable across retries of the same logical send; a
-value generated per call dedupes nothing.
+The SDK repeats a send that gets no answer. The adapter gives every send its own
+idempotency key, so a repeat never arrives as a second text. If you retry
+`postMessage` yourself, or a job that calls it can run twice, pass your own
+`idempotencyKey` and keep it the same on every try.
 
 ## Attachments
 
