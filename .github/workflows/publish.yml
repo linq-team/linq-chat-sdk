@@ -72,6 +72,8 @@ jobs:
       # build explicitly so a publish never ships a stale or missing dist.
       - if: steps.version.outputs.publish == 'true'
         run: pnpm build
+      - if: steps.version.outputs.publish == 'true'
+        run: pnpm --filter @linqapp/chat-sdk-adapter e2e
 
       # Trusted publishing needs npm >= 11.5.1. Node 24 bundles npm 11.x, but
       # the exact patch depends on which 24.x setup-node resolves, so pin the
