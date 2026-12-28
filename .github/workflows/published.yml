@@ -19,7 +19,15 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
+      # The release's own test, because the one on main can already expect fixes that aren't released.
+      - id: release
+        env:
+          VERSION: ${{ inputs.version || 'latest' }}
+        run: echo "version=$(npm view "@linqapp/chat-sdk-adapter@$VERSION" version)" >> "$GITHUB_OUTPUT"
+
       - uses: actions/checkout@v5
+        with:
+          ref: v${{ steps.release.outputs.version }}
 
       - uses: pnpm/action-setup@v4
 
@@ -33,7 +41,7 @@ jobs:
       - run: node e2e/install.mjs e2e/.bot "$VERSION"
         working-directory: packages/adapter-linq
         env:
-          VERSION: ${{ inputs.version || 'latest' }}
+          VERSION: ${{ steps.release.outputs.version }}
 
       - run: node --test e2e/e2e.mjs
         working-directory: packages/adapter-linq

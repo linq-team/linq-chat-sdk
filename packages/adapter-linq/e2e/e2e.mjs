@@ -52,7 +52,9 @@ const between = createServer(async (req, res) => {
   const url = (toBot ? `http://127.0.0.1:${botPort}` : linq.url) + req.url;
   const sent = { method: req.method, headers, body: body.length ? body : undefined };
   if (toBot) webhooks.push({ url, ...sent, text: String(body) });
-  const response = await fetch(url, sent).catch(() => new Response(null, { status: 502 }));
+  const response = await fetch(url, { ...sent, signal: AbortSignal.timeout(60_000) }).catch(
+    () => new Response(null, { status: 502 }),
+  );
   const answer = Buffer.from(await response.arrayBuffer());
   if (!toBot)
     calls.push({ method: req.method, url: req.url, status: response.status, body: String(body) });
@@ -66,18 +68,19 @@ const between = createServer(async (req, res) => {
 await once(between.listen(PORT, "127.0.0.1"), "listening");
 const here = "http://127.0.0.1:" + between.address().port;
 
-async function call(url, body) {
+async function call(url, body, method = body ? "POST" : "GET") {
   const response = await fetch(linq.url + url, {
-    method: body ? "POST" : "GET",
+    method,
+    signal: AbortSignal.timeout(120_000), // over real iMessage, people wait between texts
     headers: { authorization: "Bearer " + linq.key, "content-type": "application/json" },
-    body: body && JSON.stringify(body),
+    ...(body && { body: JSON.stringify(body) }),
   });
   const text = await response.text();
   assert.ok(response.ok, `${url}: ${response.status} ${text}`);
   return text && JSON.parse(text);
 }
 // The events that the README says to subscribe to.
-const { signing_secret } = await call("/v3/webhook-subscriptions", {
+const { id: subscription, signing_secret } = await call("/v3/webhook-subscriptions", {
   target_url: (LINQ_TEST_WEBHOOK ?? here) + "/webhooks/linq",
   subscribed_events: ["message.received", "reaction.added", "reaction.removed"],
   phone_numbers: [linq.line],
@@ -114,6 +117,7 @@ async function stopBot() {
 }
 after(async () => {
   await stopBot();
+  await call("/v3/webhook-subscriptions/" + subscription, undefined, "DELETE");
   between.close();
   between.closeAllConnections();
   linq.close?.();
@@ -154,14 +158,31 @@ describe("the README's bot", () => {
     assert.equal((await onlyReply(second)).chat, answer.chat);
   });
 
-  it("answers a thumbs up", async () => {
+  it("answers once when Linq delivers a webhook twice", async () => {
+    const marker = mark();
+    await send({ from: person(), text: marker });
+    await reply(marker);
+    const { url, headers, text } = webhooks.find((webhook) => webhook.text.includes(marker));
+    assert.ok((await fetch(url, { method: "POST", headers, body: text })).ok);
+    await onlyReply(marker);
+  });
+
+  it("answers a thumbs up, but not taking it back", async () => {
     const from = person();
     const marker = mark();
     await send({ from, text: marker });
     const { id, chat } = await reply(marker);
+    const thanks = async () =>
+      (await received("tapback")).filter((message) => message.chat === chat).length;
+    const before = await thanks();
     await call("/phone/react", { from, id, type: "like" });
-    const thanks = async () => (await received("tapback")).find((message) => message.chat === chat);
-    await waitFor("thanks for the thumbs up", thanks);
+    await waitFor("thanks for the thumbs up", async () => (await thanks()) > before);
+    await call("/phone/react", { from, id, type: "like", remove: true });
+    await waitFor("the webhook", () =>
+      webhooks.some(({ text }) => JSON.parse(text).event_type === "reaction.removed"),
+    );
+    await sleep(2000);
+    assert.equal(await thanks(), before + 1);
   });
 
   it("refuses a webhook that Linq didn't sign", async () => {
@@ -213,16 +234,21 @@ describe("photos, reactions and groups", () => {
     await startBot("echo-bot.mjs");
   });
 
-  it("gets a photo and sends it back unchanged", async () => {
+  it("marks a photo as read, shows typing, reacts and sends it back unchanged", async () => {
     const from = person();
     const marker = mark();
     const { id, sha256 } = await send({ from, text: marker, photo: true });
     const answer = await onlyReply(marker);
     const webhook = webhooks.find(({ text }) => text.includes(marker));
-    const arrived = await hashOf(JSON.parse(webhook.text).data.parts[1].url);
+    const { chat, parts: received } = JSON.parse(webhook.text).data;
+    const arrived = await hashOf(received[1].url);
     if (sha256) assert.equal(arrived, sha256);
     assert.ok(answer.text.includes(arrived), "the bot got another photo: " + answer.text);
     assert.equal(answer.photos, 1);
+    for (const extra of ["read", "typing"]) {
+      const made = calls.find(({ url }) => url === `/v3/chats/${chat.id}/${extra}`);
+      assert.ok(made?.status < 300, `the ${extra} call: ${made?.status}`);
+    }
     const { reactions } = await call("/phone/received");
     assert.ok(
       reactions.some((reaction) => reaction.id === id && reaction.type === "love"),
@@ -239,17 +265,6 @@ describe("photos, reactions and groups", () => {
     );
     const upload = await call("/v3/attachments/" + parts[1].attachment_id);
     assert.equal(await hashOf(upload.download_url), arrived);
-  });
-
-  it("shows typing and marks the chat as read", () => {
-    for (const extra of ["typing", "read"]) {
-      const made = calls.filter(({ url }) => url.endsWith("/" + extra));
-      assert.ok(made.length, `no ${extra} call`);
-      assert.deepEqual(
-        made.filter(({ status }) => status >= 300),
-        [],
-      );
-    }
   });
 
   const noGroup = numbers?.length < 2 && "a group needs two people";

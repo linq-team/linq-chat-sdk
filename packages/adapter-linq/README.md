@@ -32,9 +32,11 @@ chat.onDirectMessage(async (thread, message) => {
 });
 
 chat.onReaction(["thumbs_up"], async (event) => {
-  await event.thread.post("appreciate the tapback 🫡");
+  if (event.added) await event.thread.post("appreciate the tapback 🫡");
 });
 ```
+
+`createMemoryState()` forgets everything on a restart and isn't shared between servers. In production, use a lasting [state store](https://chat-sdk.dev/docs/state-adapters) such as `@chat-adapter/state-redis`.
 
 Then route Linq webhooks to the adapter from any framework with fetch-style handlers:
 

@@ -1,7 +1,8 @@
 // A small fake of Linq, so that the end-to-end test needs no account and no phone. It answers the API
 // calls the adapter makes, signs webhooks like Linq does, and plays the people who text the line:
 //   POST /phone/send      { from, text, photo?, group? }  → { id, sha256? }  a person sends a message
-//   POST /phone/react     { from, id, type }              a person reacts to a message the bot sent
+//   POST /phone/react     { from, id, type, remove? }     a person reacts to a message the bot sent,
+//                                                         or takes the reaction back
 //   GET  /phone/received  → { messages: [{ id, chat, to, text, photos }], reactions: [{ id, type }] }
 // `sha256` is of the photo, and is left out when the photo can change on the way, as it does in iMessage.
 // `id` is the phone's own id of a message, `chat` names the chat it is in, and `photos` is a number.
@@ -13,6 +14,12 @@ const photo = Buffer.from(
   "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==",
   "base64",
 );
+class Refused extends Error {
+  constructor(status, message) {
+    super(message);
+    this.status = status;
+  }
+}
 const sha256 = (data) => createHash("sha256").update(data).digest("hex");
 
 /** Starts the fake and returns { url, key, line, close }. */
@@ -31,6 +38,11 @@ export async function startFakeLinq() {
     joined_at: new Date().toISOString(),
     is_me: isMe,
   });
+  const find = (list, wanted) => {
+    const found = list.find(({ id }) => id === wanted);
+    if (!found) throw new Refused(404, "There is no " + wanted);
+    return found;
+  };
   const chatOf = (people, group) => {
     const name = group ?? people[0];
     let chat = chats.find((existing) => existing.name === name);
@@ -130,7 +142,7 @@ export async function startFakeLinq() {
     },
     "POST /phone/react": ({ body }) => {
       const message = messages.find(({ phoneId }) => phoneId === body.id);
-      void deliver("reaction.added", {
+      void deliver(body.remove ? "reaction.removed" : "reaction.added", {
         chat_id: message.chat.id,
         message_id: message.id,
         part_index: 0,
@@ -161,6 +173,7 @@ export async function startFakeLinq() {
       subscriptions.push({ ...body, secret });
       return { id: randomUUID(), ...body, is_active: true, signing_secret: secret };
     },
+    "DELETE /v3/webhook-subscriptions/([^/]+)": () => undefined,
     "POST /v3/chats": ({ body }) => {
       const chat = chatOf(body.to);
       const message = messageOut(send(chat, body.message));
@@ -168,27 +181,26 @@ export async function startFakeLinq() {
     },
     "POST /v3/chats/([^/]+)/messages": ({ id, body }) => ({
       chat_id: id,
-      message: messageOut(
-        send(
-          chats.find((chat) => chat.id === id),
-          body.message,
-        ),
-      ),
+      message: messageOut(send(find(chats, id), body.message)),
     }),
-    "POST /v3/chats/([^/]+)/(typing|read)": () => undefined,
+    "POST /v3/chats/([^/]+)/(typing|read)": ({ id }) => void find(chats, id),
     "GET /v3/messages/([^/]+)": ({ id }) => {
-      const message = messages.find((sent) => sent.id === id);
+      const message = find(messages, id);
       return { ...messageOut(message), chat_id: message.chat.id, is_from_me: !message.from };
     },
     "POST /v3/messages/([^/]+)/reactions": ({ id, body }) => {
-      const { phoneId } = messages.find((message) => message.id === id);
-      reactions.push({ id: phoneId, type: body.type });
+      const { phoneId } = find(messages, id);
+      const { operation, type } = body;
+      if (operation === "add") reactions.push({ id: phoneId, type });
+      else if (operation === "remove")
+        reactions.splice(0, Infinity, ...reactions.filter((r) => r.id !== phoneId));
+      else throw new Refused(400, "operation must be add or remove");
       return { status: "accepted", message: "Reaction is being sent" };
     },
     "GET /v3/attachments/([^/]+)": ({ id }) => ({ id, download_url: `${url}/files/${id}` }),
     "POST /v3/attachments": ({ body }) => {
       const id = randomUUID();
-      files.set(id, { type: body.content_type, name: body.filename });
+      files.set(id, { type: body.content_type, name: body.filename, size: body.size_bytes });
       return {
         attachment_id: id,
         upload_url: `${url}/files/${id}`,
@@ -210,7 +222,12 @@ export async function startFakeLinq() {
     if (pathname.startsWith("/files/")) {
       const file = files.get(pathname.slice("/files/".length));
       if (!file) return res.writeHead(404).end();
-      if (req.method === "PUT") file.data = raw;
+      if (req.method === "PUT") {
+        // The upload address is signed for this type and size.
+        if (req.headers["content-type"] !== file.type || raw.length !== file.size)
+          return res.writeHead(403).end();
+        file.data = raw;
+      }
       return res
         .writeHead(200, { "content-type": file.type })
         .end(req.method === "GET" && file.data);
@@ -224,7 +241,8 @@ export async function startFakeLinq() {
         const result = answer({ id: match[1], body: raw.length ? JSON.parse(raw) : {} });
         return result ? json(200, result) : res.writeHead(204).end();
       } catch (error) {
-        return json(400, { error: { status: 400, message: error.message } });
+        const { status = 400, message } = error;
+        return json(status, { error: { status, message } });
       }
     }
     json(404, { error: { status: 404, message: `The fake has no ${req.method} ${pathname}` } });

@@ -19,8 +19,29 @@ permissions:
   id-token: write # OIDC token for npm trusted publishing (and provenance)
 
 jobs:
+  # In a job of its own because it runs the newest `chat` from npm, which must not get near the
+  # permissions that publish.
+  e2e:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm build
+      - run: pnpm --filter @linqapp/chat-sdk-adapter e2e
+
   publish:
     name: publish to npm
+    needs: e2e
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v5
@@ -72,8 +93,6 @@ jobs:
       # build explicitly so a publish never ships a stale or missing dist.
       - if: steps.version.outputs.publish == 'true'
         run: pnpm build
-      - if: steps.version.outputs.publish == 'true'
-        run: pnpm --filter @linqapp/chat-sdk-adapter e2e
 
       # Trusted publishing needs npm >= 11.5.1. Node 24 bundles npm 11.x, but
       # the exact patch depends on which 24.x setup-node resolves, so pin the
