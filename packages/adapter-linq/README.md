@@ -5,17 +5,19 @@
 ## Install
 
 ```bash
-npm install @linqapp/chat-sdk-adapter chat
+npm install @linqapp/chat-sdk-adapter chat @chat-adapter/state-memory
 ```
 
 ## Quick start
 
 ```ts
+import { createMemoryState } from "@chat-adapter/state-memory";
 import { createLinqAdapter } from "@linqapp/chat-sdk-adapter";
 import { Chat } from "chat";
 
 const chat = new Chat({
   userName: "mybot",
+  state: createMemoryState(),
   adapters: {
     linq: createLinqAdapter({
       apiKey: process.env.LINQ_API_KEY!,
@@ -277,7 +279,10 @@ pnpm install
 pnpm test        # vitest
 pnpm typecheck
 pnpm build
+pnpm e2e         # after pnpm build
 ```
+
+`pnpm e2e` sets up a bot in an empty folder with the install command and the code from this README, and runs it against a fake Linq. Nothing is sent to a real phone.
 
 A full example app (Nitro server wiring Linq, Telegram, and WhatsApp adapters into one bot) lives in [`apps/api`](../../apps/api) in this repo.
 

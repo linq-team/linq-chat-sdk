@@ -1,0 +1,39 @@
+name: Published package
+
+# Every day, sets up a bot with the adapter's newest release and its README, as a new user would.
+# CI tests the code here, so it can't notice a bad release or a dependency that broke since then.
+on:
+  schedule:
+    - cron: "23 9 * * *"
+  workflow_dispatch:
+    inputs:
+      version:
+        description: Version on npm
+        default: latest
+
+permissions:
+  contents: read
+
+jobs:
+  e2e:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: pnpm/action-setup@v4
+
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+          cache: pnpm
+
+      - run: pnpm install --frozen-lockfile
+
+      - run: node e2e/install.mjs e2e/.bot "$VERSION"
+        working-directory: packages/adapter-linq
+        env:
+          VERSION: ${{ inputs.version || 'latest' }}
+
+      - run: node --test e2e/e2e.mjs
+        working-directory: packages/adapter-linq

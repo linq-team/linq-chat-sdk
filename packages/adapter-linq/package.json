@@ -42,6 +42,7 @@
     "dev": "tsc --project tsconfig.json --watch",
     "build": "tsc --project tsconfig.json",
     "test": "vitest run",
+    "e2e": "node e2e/install.mjs e2e/.bot && node --test e2e/e2e.mjs",
     "typecheck": "tsc --project tsconfig.json --noEmit",
     "lint": "oxlint .",
     "lint:fix": "oxlint . --fix",
