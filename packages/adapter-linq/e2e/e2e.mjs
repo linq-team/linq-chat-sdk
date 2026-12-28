@@ -267,6 +267,21 @@ describe("photos, reactions and groups", () => {
     assert.equal(await hashOf(upload.download_url), arrived);
   });
 
+  it("hears of a heart, and of taking it back", async () => {
+    const from = person();
+    const marker = mark();
+    await send({ from, text: marker });
+    const { id, chat } = await reply(marker);
+    const says = (text) =>
+      waitFor(`"${text}"`, async () =>
+        (await received(text)).find((message) => message.chat === chat),
+      );
+    await call("/phone/react", { from, id, type: "love" });
+    await says("added love");
+    await call("/phone/react", { from, id, type: "love", remove: true });
+    await says("took back love");
+  });
+
   const noGroup = numbers?.length < 2 && "a group needs two people";
   it("answers in the group that a text came from", { skip: noGroup }, async () => {
     const group = { name: "group" + run, people: [person(), person()] };

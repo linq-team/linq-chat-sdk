@@ -23,6 +23,9 @@ chat.onDirectMessage(async (thread, message) => {
   const hashes = files.map(({ data }) => createHash("sha256").update(data).digest("hex"));
   await thread.post({ markdown: `echo ${message.text.trim()} ${hashes.join(" ")}`, files });
 });
+chat.onReaction(async ({ added, rawEmoji, thread }) => {
+  await thread.post(`${added ? "added" : "took back"} ${rawEmoji}`);
+});
 chat.onNewMessage(/[\s\S]*/, (thread, message) => thread.post("to the group: " + message.text));
 
 export default (request) => chat.webhooks.linq(request);

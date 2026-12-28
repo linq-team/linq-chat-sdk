@@ -200,13 +200,19 @@ export async function startFakeLinq() {
     "GET /v3/attachments/([^/]+)": ({ id }) => ({ id, download_url: `${url}/files/${id}` }),
     "POST /v3/attachments": ({ body }) => {
       const id = randomUUID();
-      files.set(id, { type: body.content_type, name: body.filename, size: body.size_bytes });
+      const required = { "content-type": body.content_type, "x-upload-check": randomUUID() };
+      files.set(id, {
+        type: body.content_type,
+        name: body.filename,
+        size: body.size_bytes,
+        required,
+      });
       return {
         attachment_id: id,
         upload_url: `${url}/files/${id}`,
         download_url: `${url}/files/${id}`,
         http_method: "PUT",
-        required_headers: { "content-type": body.content_type },
+        required_headers: required,
         expires_at: new Date(Date.now() + 900_000).toISOString(),
       };
     },
@@ -222,9 +228,12 @@ export async function startFakeLinq() {
     if (pathname.startsWith("/files/")) {
       const file = files.get(pathname.slice("/files/".length));
       if (!file) return res.writeHead(404).end();
+      // The address itself is the permission. The API key must not go to the file storage.
+      if (req.headers.authorization) return res.writeHead(400).end();
       if (req.method === "PUT") {
-        // The upload address is signed for this type and size.
-        if (req.headers["content-type"] !== file.type || raw.length !== file.size)
+        // It is signed for these headers and this size.
+        const asRequired = ([name, value]) => req.headers[name] === value;
+        if (!Object.entries(file.required).every(asRequired) || raw.length !== file.size)
           return res.writeHead(403).end();
         file.data = raw;
       }

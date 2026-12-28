@@ -23,7 +23,9 @@ jobs:
       - id: release
         env:
           VERSION: ${{ inputs.version || 'latest' }}
-        run: echo "version=$(npm view "@linqapp/chat-sdk-adapter@$VERSION" version)" >> "$GITHUB_OUTPUT"
+        run: |
+          version=$(npm view "@linqapp/chat-sdk-adapter@$VERSION" version)
+          echo "version=$version" >> "$GITHUB_OUTPUT"
 
       - uses: actions/checkout@v5
         with:

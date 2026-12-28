@@ -15,17 +15,15 @@ concurrency:
   cancel-in-progress: false
 
 permissions:
-  contents: write
-  id-token: write # OIDC token for npm trusted publishing (and provenance)
+  contents: read
 
 jobs:
   # In a job of its own because it runs the newest `chat` from npm, which must not get near the
-  # permissions that publish.
+  # permissions that publish. For the same reason, neither job uses the pnpm cache: other code can
+  # have written to it.
   e2e:
     runs-on: ubuntu-latest
     timeout-minutes: 15
-    permissions:
-      contents: read
     steps:
       - uses: actions/checkout@v5
         with:
@@ -34,7 +32,6 @@ jobs:
       - uses: actions/setup-node@v5
         with:
           node-version: 24
-          cache: pnpm
       - run: pnpm install --frozen-lockfile
       - run: pnpm build
       - run: pnpm --filter @linqapp/chat-sdk-adapter e2e
@@ -43,6 +40,9 @@ jobs:
     name: publish to npm
     needs: e2e
     runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      id-token: write # OIDC token for npm trusted publishing (and provenance)
     steps:
       - uses: actions/checkout@v5
         with:
@@ -53,7 +53,6 @@ jobs:
       - uses: actions/setup-node@v5
         with:
           node-version: 24
-          cache: pnpm
           registry-url: https://registry.npmjs.org
 
       - name: Resolve version
