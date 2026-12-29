@@ -12,6 +12,7 @@ concurrency:
 jobs:
   verify:
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v5
 
@@ -29,3 +30,6 @@ jobs:
       - run: pnpm format:check
       - run: pnpm test
       - run: pnpm build
+
+      # The README's bot, from an empty folder, against a fake Linq.
+      - run: pnpm --filter @linqapp/chat-sdk-adapter e2e
