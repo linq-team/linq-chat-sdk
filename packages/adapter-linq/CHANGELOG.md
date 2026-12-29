@@ -1,5 +1,12 @@
 # @linqapp/chat-sdk-adapter
 
+## 0.6.1
+
+### Patch Changes
+
+- 20b28ba: Stop a lost answer from sending the same text twice. The SDK repeats a send when it gets no answer, and without an idempotency key Linq delivered both. Every send now carries its own key. Pass `idempotencyKey` to cover your own retries too.
+- d7e5aad: Fix the README's quick start. Chat SDK needs a state store, and without one the bot crashed on the first message. The quick start also no longer thanks people for taking a thumbs up back.
+
 ## 0.6.0
 
 ### Minor Changes
