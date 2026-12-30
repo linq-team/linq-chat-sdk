@@ -68,6 +68,17 @@ describe("LinqAdapter.openDM", () => {
       /has no chat yet.*send a message first/i,
     );
   });
+
+  it("throws on markRead for a pending thread without calling the API", async () => {
+    const adapter = createTestAdapter();
+    const markAsRead = vi.fn();
+    injectClient(adapter, { chats: { markAsRead } });
+
+    await expect(adapter.markRead(await adapter.openDM(HANDLE), "m")).rejects.toThrow(
+      /no chat yet/,
+    );
+    expect(markAsRead).not.toHaveBeenCalled();
+  });
 });
 
 function createTestAdapter() {
