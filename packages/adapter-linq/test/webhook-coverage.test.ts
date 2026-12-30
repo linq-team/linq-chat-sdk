@@ -1,9 +1,12 @@
-import type { LinqAPIV3 } from "@linqapp/sdk";
 import { Webhook } from "standardwebhooks";
 import { describe, expect, it, vi } from "vitest";
 
 import { createLinqAdapter } from "../src/adapter";
-import { WEBHOOK_EVENT_COVERAGE, handledWebhookEvents } from "../src/webhook-events";
+import {
+  WEBHOOK_EVENT_COVERAGE,
+  handledWebhookEvents,
+  type LinqWebhookEventType,
+} from "../src/webhook-events";
 import { withChat } from "./support/mock-client";
 
 const SIGNING_SECRET = "whsec_c2hoaC10aGlzLWlzLWEtdGVzdC1zZWNyZXQtdmFsdWU=";
@@ -18,7 +21,7 @@ describe("webhook event coverage", () => {
   it("records a disposition for every event the SDK can send", () => {
     // The Record<WebhookEventType, …> type enforces this at compile time; this
     // asserts the runtime object was not widened or partially built.
-    expect(Object.keys(WEBHOOK_EVENT_COVERAGE).length).toBeGreaterThanOrEqual(46);
+    expect(Object.keys(WEBHOOK_EVENT_COVERAGE).length).toBeGreaterThanOrEqual(76);
   });
 
   it("gives every ignored event a stated reason", () => {
@@ -93,7 +96,7 @@ function signed(payload: unknown): Request {
   });
 }
 
-function payloadFor(eventType: LinqAPIV3.WebhookEventType) {
+function payloadFor(eventType: LinqWebhookEventType) {
   const envelope = {
     api_version: "v3",
     webhook_version: "2026-02-03",

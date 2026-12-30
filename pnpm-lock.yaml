@@ -33,8 +33,8 @@ importers:
         specifier: workspace:*
         version: link:../../packages/adapter-linq
       '@linqapp/sdk':
-        specifier: ^0.47.0
-        version: 0.47.0
+        specifier: ^0.90.1
+        version: 0.90.1
       ai:
         specifier: ^6.0.184
         version: 6.0.184(zod@4.4.3)
@@ -61,8 +61,8 @@ importers:
   packages/adapter-linq:
     dependencies:
       '@linqapp/sdk':
-        specifier: ^0.47.0
-        version: 0.47.0
+        specifier: ^0.90.1
+        version: 0.90.1
       standardwebhooks:
         specifier: ^1.0.0
         version: 1.0.0
@@ -229,8 +229,8 @@ packages:
   '@jridgewell/trace-mapping@0.3.31':
     resolution: {integrity: sha512-zzNR+SdQSDJzc8joaeP8QQoCQr8NuYx2dIIytl1QeBEZHJ9uW6hebsrYgbz8hJwUQao3TWCMtmfV8Nu1twOLAw==}
 
-  '@linqapp/sdk@0.47.0':
-    resolution: {integrity: sha512-ys89cpDrYUWtOF3smW2sHsHnA4tWjlHp9t9dzykvArI/xy5XTGkrRE0YmuJ928Fm+axCdoKwIWAfj1TTP1UeCA==}
+  '@linqapp/sdk@0.90.1':
+    resolution: {integrity: sha512-AQUKqjvmd1mg+gYdpLKZX/TRRgxNsqv9KQh1mG4rG5e5/hTrPFwmEun0QKrfsr6m3tmG4gfe47bVHysAVdyBLw==}
 
   '@manypkg/find-root@3.1.0':
     resolution: {integrity: sha512-BcSqCyKhBVZ5YkSzOiheMCV41kqAFptW6xGqYSTjkVTl9XQpr+pqHhwgGCOHQtjDCv7Is6EFyA14Sm5GVbVABA==}
@@ -2087,7 +2087,7 @@ snapshots:
       '@jridgewell/resolve-uri': 3.1.2
       '@jridgewell/sourcemap-codec': 1.5.5
 
-  '@linqapp/sdk@0.47.0':
+  '@linqapp/sdk@0.90.1':
     dependencies:
       standardwebhooks: 1.0.0
 

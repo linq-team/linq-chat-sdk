@@ -20,7 +20,7 @@
     "@chat-adapter/telegram": "^4.39.0",
     "@chat-adapter/whatsapp": "^4.39.0",
     "@linqapp/chat-sdk-adapter": "workspace:*",
-    "@linqapp/sdk": "^0.47.0",
+    "@linqapp/sdk": "^0.90.1",
     "ai": "^6.0.184",
     "chat": "^4.39.0",
     "pg": "^8.20.0",

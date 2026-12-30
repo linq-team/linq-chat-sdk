@@ -136,10 +136,11 @@ Linq sends far more event types than a Chat SDK adapter can act on.
 `src/webhook-events.ts` records a disposition for every one — either `handled`,
 or ignored with the reason.
 
-The record is keyed by the SDK's own `WebhookEventType`, so it must name every
-event Linq can send. When an `@linqapp/sdk` upgrade adds one, the record is
-missing a key and **typecheck fails**, surfacing the drift on the upgrade's own
-pull request instead of as silence in production. `@linqapp/sdk` went from 25
+The record is keyed by every `event_type` in the SDK's `UnwrapWebhookEvent`
+union, so it must name every event Linq can send. When an `@linqapp/sdk`
+upgrade adds one, the record is missing a key and **typecheck fails**, surfacing
+the drift on the upgrade's own pull request instead of as silence in
+production. `@linqapp/sdk` went from 25
 event types in 0.22.1 to 44 in 0.40.0 — nineteen arrived in one upgrade and
 nothing noticed.
 
@@ -147,9 +148,10 @@ Events are ignored for one of two reasons:
 
 - **Not yet mapped** — Linq supports it and Chat SDK can express it; the adapter
   has not wired it up.
-- **No Chat SDK primitive** — payments, polls, location sharing, and calls have
-  no equivalent in a messaging abstraction. Reach them through the concrete
-  adapter with `bot.getAdapter("linq")`, which keeps its real type.
+- **No Chat SDK primitive** — payments, polls, location sharing, calls, and
+  account administration events have no equivalent in a messaging abstraction.
+  Reach them through the concrete adapter with `bot.getAdapter("linq")`, which
+  keeps its real type.
 
 Unhandled events are still acknowledged with a `200`, so Linq does not retry
 them.

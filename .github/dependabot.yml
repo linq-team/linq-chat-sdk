@@ -1,0 +1,13 @@
+version: 2
+updates:
+  # Keep @linqapp/sdk current. A release that adds webhook events fails
+  # typecheck on the bump PR until src/webhook-events.ts covers them.
+  - package-ecosystem: npm
+    directory: "/"
+    schedule:
+      interval: daily
+    versioning-strategy: increase
+    allow:
+      - dependency-name: "@linqapp/sdk"
+    commit-message:
+      prefix: chore

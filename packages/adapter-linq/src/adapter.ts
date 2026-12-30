@@ -29,8 +29,9 @@ import { buildLinqMediaParts } from "./outbound-media.js";
 import { fromLinqReaction, toLinqReaction } from "./reactions.js";
 import { assertDecorationsSendable, trimDecoratedText } from "./text-decorations.js";
 import { verifyLinqWebhookRequest, type LinqWebhookVerificationResult } from "./verification.js";
+import type { LinqWebhookEventType } from "./webhook-events.js";
 
-const DELIVERY_STATUS_EVENTS: Partial<Record<LinqAPIV3.WebhookEventType, LinqDeliveryStatus>> = {
+const DELIVERY_STATUS_EVENTS: Partial<Record<LinqWebhookEventType, LinqDeliveryStatus>> = {
   "message.sent": "sent",
   "message.delivered": "delivered",
   "message.read": "read",
